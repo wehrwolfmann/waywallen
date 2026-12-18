@@ -10,6 +10,10 @@ struct WindowOptions {
     bool require_connection {};
     Option<u32> library_count;
     bool diagnostics {};
+    // X11 window ID of a host window to draw into instead of opening a top-level window.
+    Option<u64> embed_into;
+    // Theme color overrides read instead of the user's colors.conf, for example from a host.
+    Option<String> theme_colors;
 };
 
 auto run_window(WindowOptions options) -> int;

@@ -372,7 +372,8 @@ auto run_window(WindowOptions options) -> int {
         rstd::io::eprintln("Could not start the Waywallen connection runtime");
         return 1;
     }
-    const bool interactive = !options.smoke && !options.library_count && !options.ws_port;
+    const bool embedded = options.embed_into.is_some();
+    const bool interactive = !options.smoke && !options.library_count && !options.ws_port && !embedded;
 #if defined(__linux__) && !defined(__ANDROID__)
     const bool single_ui_supported = interactive;
 #else
@@ -397,7 +398,8 @@ auto run_window(WindowOptions options) -> int {
 
     WindowState window_state;
     const vui::Size preferred_size { vui::Scalar(window_state.width()), vui::Scalar(window_state.height()) };
-    constexpr auto decoration = host::WindowDecoration::Client;
+    // An embedded window has no caption: the host owns the frame and its controls.
+    const auto decoration = embedded ? host::WindowDecoration::System : host::WindowDecoration::Client;
     constexpr auto app_id = "org.waywallen.waywallen";
     host::Application app;
     auto opened = app.open({ .title = "Waywallen",
@@ -408,7 +410,8 @@ auto run_window(WindowOptions options) -> int {
                              .client_corner_radius = mat::window_corner_radius,
                              .app_id = app_id,
                              .diagnostics = show_diagnostics,
-                             .icon = { .name = app_id } });
+                             .icon = { .name = app_id },
+                             .embed_parent = options.embed_into ? vui::Serial(options.embed_into->to_primitive()) : vui::Serial() });
     if (opened.is_err()) {
         auto error = opened.unwrap_err();
         rstd::io::eprintln(
@@ -550,7 +553,8 @@ auto run_window(WindowOptions options) -> int {
     auto language = state.cell(ui_locale(loaded_preferences.language.as_str(),
                                          preferred_locales.as_slice()))
                         .unwrap();
-    const auto theme_colors = read_theme_colors();
+    const auto theme_colors = options.theme_colors ? read_theme_colors_from(options.theme_colors->as_str())
+                                                   : read_theme_colors();
     auto initial_theme = resolve_theme(loaded_preferences, desktop.current(), theme_colors);
     auto preferences = state.cell(rstd::move(loaded_preferences)).unwrap();
     auto appearance = state.cell(rstd::move(initial_theme)).unwrap();
@@ -1876,7 +1880,7 @@ auto run_window(WindowOptions options) -> int {
     runtime->block_on(updates.close());
     runtime->block_on(thumbnails.close());
     runtime->block_on(ui_instance.close());
-    if (run && !options.smoke && !options.library_count)
+    if (run && !options.smoke && !options.library_count && !embedded)
         window_state.save(app.window());
     plugin_translation_feed.close();
     display_commands.get()->close();

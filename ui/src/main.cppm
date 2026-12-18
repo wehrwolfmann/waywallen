@@ -38,6 +38,15 @@ extern "C++" int main(int argc, char **argv) {
             .long_name("smoke-library"_str)
             .help("Exit after presenting a frame with the given number of indexed wallpapers"_str));
 
+    const auto embed_into = command.add_arg(
+        Arg<u64>::value("embed-into"_str, rstd::argparse::from_str_parser<u64>())
+            .long_name("embed-into"_str)
+            .help("Draw inside an existing X11 window, given by its decimal ID, instead of opening a window"_str));
+    const auto theme_colors = command.add_arg(
+        Arg<String>::value("theme-colors"_str, rstd::argparse::string_parser())
+            .long_name("theme-colors"_str)
+            .help("Read theme color overrides from this file instead of colors.conf"_str));
+
     rstd::env::args_init(argc, argv);
     static const auto logger = rstd::env::var("RSTD_LOG"_str).is_ok()
                                    ? rstd::log::EnvLogger {}
@@ -81,11 +90,23 @@ extern "C++" int main(int argc, char **argv) {
         rstd::io::eprintln("--smoke-library requires a nonzero wallpaper count");
         return 2;
     }
+    const auto parent = matches.get_one(embed_into).unwrap().map([](auto value) {
+        return *value;
+    });
+    if (parent && *parent == u64()) {
+        rstd::io::eprintln("--embed-into requires a nonzero window ID");
+        return 2;
+    }
+    auto colors = matches.get_one(theme_colors).unwrap().map([](auto value) {
+        return value->clone();
+    });
     return waywallen::vui_ui::run_window({ .ws_port = ws_port,
                                            .smoke = run_smoke || run_connected,
                                            .require_connection = run_connected,
                                            .library_count = library_count,
                                            .diagnostics = matches.get_one(diagnostics).unwrap().is_some_and([](auto value) {
                                                return *value;
-                                           }) });
+                                           }),
+                                           .embed_into = parent,
+                                           .theme_colors = rstd::move(colors) });
 }

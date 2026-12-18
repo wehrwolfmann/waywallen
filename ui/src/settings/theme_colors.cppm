@@ -237,4 +237,10 @@ export auto read_theme_colors() -> ThemeColorOverrides {
     const auto path = PathBuf::from(*config).join("waywallen-vui"_str).join(colors_file);
     return load_colors(path.as_path());
 }
+
+// Reads overrides in the same format from a file chosen on the command line.
+export auto read_theme_colors_from(ref<str> path) -> ThemeColorOverrides {
+    const auto file = PathBuf::from(path);
+    return load_colors(file.as_path());
+}
 } // namespace waywallen::vui_ui
